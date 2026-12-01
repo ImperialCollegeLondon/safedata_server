@@ -12,3 +12,4 @@ record.json
 .DS_Store
 .vscode/
 staticfiles/
+resources/

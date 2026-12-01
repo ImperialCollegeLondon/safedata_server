@@ -18,9 +18,9 @@ from .models import (
     DatasetFunders,
     DatasetKeywords,
     DatasetPermits,
-    DatasetProject,
     DatasetWorksheets,
     Locations,
+    Project,
     Taxa,
 )
 
@@ -116,7 +116,7 @@ def _clear_dataset_children(dataset: Dataset) -> None:
     owned by dataset ingestion and must survive a dataset being
     corrected/re-ingested.
     """
-    DatasetProject.objects.filter(dataset=dataset).delete()
+    dataset.projects.clear()
     DatasetAuthors.objects.filter(dataset=dataset).delete()
     DatasetFunders.objects.filter(dataset=dataset).delete()
     DatasetPermits.objects.filter(dataset=dataset).delete()
@@ -307,11 +307,23 @@ def ingest_dataset(data: dict[str, Any]) -> Dataset:
             dataset = _create_dataset(data)
 
         project_ids = data.get("project_ids") or []
+        if not all(
+            isinstance(pid, int) and not isinstance(pid, bool) for pid in project_ids
+        ):
+            raise DatasetIngestError(
+                f"project_ids must all be integers, got {project_ids}"
+            )
         # Prevent duplicate project_ids:
         if len(project_ids) != len(set(project_ids)):
             raise DatasetIngestError(
                 f"project_ids contains duplicate values: {project_ids}"
             )
+
+        # Unknown projects get a blank placeholder, filled in later by the
+        # projects CSV upload.
+        for project_id in project_ids:
+            Project.objects.get_or_create(id=project_id)
+        dataset.projects.set(project_ids)
 
         for author in data.get("authors") or []:
             DatasetAuthors.objects.create(

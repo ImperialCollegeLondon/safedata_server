@@ -24,6 +24,7 @@
         .message { padding: 10px; border-radius: 4px; margin-bottom: 1rem; }
         .message.success { background: #e6f4ea; color: #1e7e34; }
         .message.error { background: #fdecea; color: #b3261e; }
+        .message.warning { background: #fff4e5; color: #8a5300; }
         {% block extra_style %}{% endblock %}
     </style>
     {% block extra_head %}{% endblock %}
@@ -32,10 +33,9 @@
     <nav>
         <a class="brand" href="{% url 'home' %}">safedata_server</a>
         <a href="{% url 'gazetteer:map' %}">Gazetteer Map</a>
-        <a href="{% url 'gazetteer:upload-page' %}">Upload Gazetteer</a>
         <a href="{% url 'datasets:list' %}">Datasets</a>
-        <a href="{% url 'datasets:upload-page' %}">Upload Dataset</a>
         <a href="{% url 'datasets:taxa' %}">Browse Taxa</a>
+        <a href="{% url 'upload' %}">Upload</a>
         <a href="{% url 'api:docs' %}">API Docs</a>
         <div class="spacer"></div>
         {% if user.is_authenticated %}
