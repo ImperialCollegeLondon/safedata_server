@@ -38,10 +38,13 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
 
-    - uses: awalsh128/cache-apt-pkgs-action@latest
-      with:
-        packages: gdal-bin libgdal-dev libgeos-dev libsqlite3-mod-spatialite spatialite-bin libblas3
-        version: 1.0
+    # Plain apt install: cache-apt-pkgs-action restores files without running
+    # ldconfig, so Django can't find libgdal on a cache hit.
+    - name: Install system libraries
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gdal-bin libgdal-dev libgeos-dev \
+          libsqlite3-mod-spatialite spatialite-bin libblas3
 
     - name: Install uv
       uses: astral-sh/setup-uv@v10.3.3
