@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Gazetteer Map — safedata_server{% endblock %}
 
@@ -64,7 +65,7 @@ main { padding: 0; max-width: none; }
         };
     }
 
-    fetch("{% url 'api:gazetteer-download' %}")
+    fetch("{% get_media_prefix %}gazetteer.geojson")
         .then((response) => response.json())
         .then((geojson) => {
             geoJsonLayer = L.geoJSON(geojson, {
