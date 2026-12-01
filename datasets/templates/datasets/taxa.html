@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Browse Taxa — safedata_server{% endblock %}
 
@@ -96,17 +97,21 @@ a:hover { text-decoration: underline; }
     let selectedDatasetId = "";
 
     function loadDatasetOptions() {
-        fetch("{% url 'api:datasets-index-download' %}")
+        fetch("{% get_media_prefix %}index.json")
             .then((response) => response.json())
-            .then((datasets) => {
+            .then((files) => {
+                // index.json has one entry per data file, so collapse to one
+                // entry per dataset.
+                const datasets = new Map();
+                files.forEach((f) => datasets.set(f.zenodo_record_id, f.dataset_title));
+
                 const select = document.getElementById("dataset-filter");
-                datasets
-                    .slice()
-                    .sort((a, b) => a.title.localeCompare(b.title))
-                    .forEach((d) => {
+                [...datasets]
+                    .sort((a, b) => a[1].localeCompare(b[1]))
+                    .forEach(([id, title]) => {
                         const opt = document.createElement("option");
-                        opt.value = d.zenodo_record_id;
-                        opt.textContent = d.title;
+                        opt.value = id;
+                        opt.textContent = title;
                         select.appendChild(opt);
                     });
             });
