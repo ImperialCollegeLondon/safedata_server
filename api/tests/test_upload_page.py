@@ -21,13 +21,13 @@ def _messages(response):
 
 class TestUploadPage:
     def test_requires_login(self, client, db):
-        response = client.get(reverse("upload"))
+        response = client.get(reverse("api:upload"))
 
         assert response.status_code == 302
         assert reverse("admin:login") in response["Location"]
 
     def test_shows_all_four_upload_forms(self, logged_in_client):
-        response = logged_in_client.get(reverse("upload"))
+        response = logged_in_client.get(reverse("api:upload"))
 
         content = response.content.decode()
         for upload_type in ("gazetteer", "aliases", "dataset", "projects"):
@@ -38,13 +38,13 @@ class TestUploadPage:
         response = client.get(old_url)
 
         assert response.status_code == 302
-        assert response["Location"] == reverse("upload")
+        assert response["Location"] == reverse("api:upload")
 
     def test_projects_upload_reports_created_and_skipped(self, logged_in_client):
         content = b"project_id,title,rationale,methods\n1,First,,\nabc,Bad,,\n"
 
         response = logged_in_client.post(
-            reverse("upload"),
+            reverse("api:upload"),
             {
                 "upload_type": "projects",
                 "file": SimpleUploadedFile("projects.csv", content),
@@ -60,7 +60,7 @@ class TestUploadPage:
 
     def test_missing_file_shows_error(self, logged_in_client):
         response = logged_in_client.post(
-            reverse("upload"), {"upload_type": "projects"}, follow=True
+            reverse("api:upload"), {"upload_type": "projects"}, follow=True
         )
 
         assert _messages(response) == ["No file was provided."]

@@ -35,7 +35,7 @@
         <a href="{% url 'gazetteer:map' %}">Gazetteer Map</a>
         <a href="{% url 'datasets:list' %}">Datasets</a>
         <a href="{% url 'datasets:taxa' %}">Browse Taxa</a>
-        <a href="{% url 'upload' %}">Upload</a>
+        <a href="{% url 'api:upload' %}">Upload</a>
         <a href="{% url 'api:docs' %}">API Docs</a>
         <div class="spacer"></div>
         {% if user.is_authenticated %}

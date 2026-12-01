@@ -19,11 +19,13 @@ from api.views.taxa import (
     GlobalSequenceTaxonCoverageView,
     RecordTaxaView,
 )
+from api.views.upload import upload_page
 
 app_name = "api"
 
 urlpatterns = [
     path("docs/", api_docs, name="docs"),
+    path("upload/", upload_page, name="upload"),
     path("message/", ServerMessageView.as_view(), name="server-message"),
     # URLs for searching datasets and gazetteer locations:
     path("search/text/", TextSearchView.as_view(), name="search-text"),

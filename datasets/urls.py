@@ -12,7 +12,7 @@ app_name = "datasets"
 urlpatterns = [
     path("", dataset_list, name="list"),
     # Old upload page, now part of the combined upload page.
-    path("upload/", RedirectView.as_view(pattern_name="upload")),
+    path("upload/", RedirectView.as_view(pattern_name="api:upload")),
     path("taxa/", taxa_browse, name="taxa"),
     path("<int:zenodo_record_id>/", dataset_detail, name="detail"),
 ]
