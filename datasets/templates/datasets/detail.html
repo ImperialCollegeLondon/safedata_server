@@ -54,6 +54,15 @@ a.back { color: #1a5fb4; text-decoration: none; font-size: 14px; }
     {% endfor %}
 </ul>
 
+<h2>Projects</h2>
+<ul>
+    {% for project in dataset.projects.all %}
+    <li>{{ project }}</li>
+    {% empty %}
+    <li>No projects recorded.</li>
+    {% endfor %}
+</ul>
+
 <h2>Keywords</h2>
 <ul>
     {% for keyword in dataset.keywords.all %}

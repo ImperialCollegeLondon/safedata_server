@@ -4,6 +4,7 @@ from api.views.datasets import DatasetUploadView
 from api.views.docs import api_docs
 from api.views.gazetteer import GazetteerAliasUploadView, GazetteerUploadView
 from api.views.message import ServerMessageView
+from api.views.projects import ProjectUploadView
 from api.views.records import ConceptVersionsView, RecordMetadataView
 from api.views.search import (
     AuthorSearchView,
@@ -18,11 +19,13 @@ from api.views.taxa import (
     GlobalSequenceTaxonCoverageView,
     RecordTaxaView,
 )
+from api.views.upload import upload_page
 
 app_name = "api"
 
 urlpatterns = [
     path("docs/", api_docs, name="docs"),
+    path("upload/", upload_page, name="upload"),
     path("message/", ServerMessageView.as_view(), name="server-message"),
     # URLs for searching datasets and gazetteer locations:
     path("search/text/", TextSearchView.as_view(), name="search-text"),
@@ -40,6 +43,8 @@ urlpatterns = [
     ),
     # URLs for uploading datasets:
     path("datasets/upload/", DatasetUploadView.as_view(), name="datasets-upload"),
+    # URL for uploading project details:
+    path("projects/upload/", ProjectUploadView.as_view(), name="projects-upload"),
     # URL for retrieving metadata for a specific Zenodo record:
     path(
         "records/<int:zenodo_record_id>/",

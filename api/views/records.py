@@ -60,7 +60,7 @@ def _serialize_record(dataset: Dataset) -> dict:
             dataset.longitudinal_extent_min,
             dataset.longitudinal_extent_max,
         ],
-        "project_ids": [p.project_id for p in dataset.projects.all()],
+        "project_ids": [p.id for p in dataset.projects.all()],
         "authors": [
             {
                 "name": a.name,

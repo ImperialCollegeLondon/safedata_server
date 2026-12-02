@@ -1,39 +1,10 @@
-import json
-
 import django_tables2 as tables
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.html import format_html
 
-from .helpers import _dataset_upload
-from .ingest import DatasetIngestError
 from .models import Dataset
-
-
-@login_required
-def dataset_upload_page(request):
-    """A simple browser-based upload page for a dataset JSON export,
-    alongside the existing token-authenticated API endpoint."""
-    if request.method == "POST":
-        uploaded_file = request.FILES.get("file")
-
-        if uploaded_file is None:
-            messages.error(request, "No dataset file was provided.")
-            return redirect("datasets:upload-page")
-
-        try:
-            dataset = _dataset_upload(uploaded_file)
-        except (json.JSONDecodeError, DatasetIngestError) as exc:
-            messages.error(request, f"Dataset upload failed: {exc}")
-            return redirect("datasets:upload-page")
-
-        messages.success(request, f'Dataset "{dataset.title}" uploaded successfully.')
-        return redirect("datasets:upload-page")
-
-    return render(request, "datasets/upload.html")
 
 
 def dataset_list(request):
@@ -47,12 +18,17 @@ def dataset_list(request):
     datasets = Dataset.latest_versions().order_by("-zenodo_publication_date")
 
     if query:
-        datasets = datasets.filter(
+        filters = (
             Q(title__icontains=query)
             | Q(description__icontains=query)
             | Q(keywords__keyword__icontains=query)
             | Q(authors__name__icontains=query)
-        ).distinct()
+            | Q(projects__title__icontains=query)
+        )
+        # A bare number may be a project id.
+        if query.isdigit():
+            filters |= Q(projects__id=int(query))
+        datasets = datasets.filter(filters).distinct()
 
     context = {
         "datasets": datasets,

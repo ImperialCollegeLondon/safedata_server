@@ -3,17 +3,19 @@ from safedata_validator JSON exports."""
 
 import json
 from hashlib import md5
-from io import StringIO
+from io import BytesIO, StringIO
 
 import pytest
 from django.contrib.gis.geos import Point
 from django.core.management import call_command
 from django.test import override_settings
+from django.urls import reverse
 
 from gazetteer.models import Gazetteer, GazetteerAlias
 
 from .ingest import DatasetIngestError, ingest_dataset
-from .models import Dataset, DatasetFields, Taxa
+from .models import Dataset, DatasetFields, Project, Taxa
+from .projects import ProjectIngestError, update_projects
 
 
 def base_dataset_json(**overrides):
@@ -429,3 +431,137 @@ class TestBulkIngestCommand:
 
             assert "index.json" in hashes
             assert hashes["index.json"] == index_hash
+
+
+class TestIngestProjects:
+    def test_unknown_project_creates_placeholder_and_link(self, db):
+        dataset = ingest_dataset(base_dataset_json(project_ids=[70]))
+
+        project = Project.objects.get(id=70)
+        assert list(dataset.projects.all()) == [project]
+        assert project.title == ""
+        assert str(project) == "Project 70 (no details yet)"
+
+    def test_existing_project_keeps_its_details(self, db):
+        Project.objects.create(id=70, title="Forest structure")
+
+        dataset = ingest_dataset(base_dataset_json(project_ids=[70]))
+
+        assert dataset.projects.get().title == "Forest structure"
+        assert Project.objects.count() == 1
+
+    def test_dataset_can_belong_to_several_projects(self, db):
+        dataset = ingest_dataset(base_dataset_json(project_ids=[1, 2]))
+
+        assert set(dataset.projects.values_list("id", flat=True)) == {1, 2}
+
+    def test_reingesting_replaces_project_links(self, db):
+        ingest_dataset(base_dataset_json(project_ids=[1, 2]))
+        dataset = ingest_dataset(base_dataset_json(project_ids=[2, 3]))
+
+        assert set(dataset.projects.values_list("id", flat=True)) == {2, 3}
+        # Projects are shared, so the dropped link leaves project 1 in place.
+        assert Project.objects.filter(id=1).exists()
+
+    def test_duplicate_project_ids_raise(self, db):
+        with pytest.raises(DatasetIngestError, match="duplicate"):
+            ingest_dataset(base_dataset_json(project_ids=[70, 70]))
+
+    def test_non_integer_project_ids_raise(self, db):
+        with pytest.raises(DatasetIngestError, match="integers"):
+            ingest_dataset(base_dataset_json(project_ids=["70"]))
+
+        assert Dataset.objects.count() == 0
+        assert Project.objects.count() == 0
+
+
+def projects_csv(*rows: str, header="project_id,title,rationale,methods"):
+    return BytesIO("\n".join([header, *rows]).encode("utf-8"))
+
+
+class TestUpdateProjects:
+    def test_creates_and_updates_projects(self, db):
+        Project.objects.create(id=1, title="Old title")
+
+        result = update_projects(
+            projects_csv("1,New title,Why,How", '2,Second,"Multi\nline",')
+        )
+
+        assert (result.created, result.updated, result.skipped) == (1, 1, [])
+        assert Project.objects.get(id=1).title == "New title"
+        assert Project.objects.get(id=2).rationale == "Multi\nline"
+
+    def test_fills_in_placeholder_created_by_ingestion(self, db):
+        dataset = ingest_dataset(base_dataset_json(project_ids=[70]))
+
+        update_projects(projects_csv("70,Forest structure,,"))
+
+        assert str(dataset.projects.get()) == "Project 70: Forest structure"
+
+    def test_empty_cell_overwrites_with_blank(self, db):
+        Project.objects.create(id=1, title="Title", methods="Old methods")
+
+        update_projects(projects_csv("1,Title,,"))
+
+        assert Project.objects.get(id=1).methods == ""
+
+    def test_projects_not_in_file_are_kept(self, db):
+        Project.objects.create(id=99, title="Not in the file")
+
+        update_projects(projects_csv("1,Title,,"))
+
+        assert Project.objects.get(id=99).title == "Not in the file"
+
+    def test_bad_rows_are_skipped_and_reported(self, db):
+        result = update_projects(
+            projects_csv(
+                "1,Good,,", "abc,Bad id,,", ",No id,,", "1,Repeat,,", "2,Good,,"
+            )
+        )
+
+        assert result.created == 2
+        assert result.skipped == [
+            (3, "project_id 'abc' is not an integer"),
+            (4, "project_id '' is not an integer"),
+            (5, "project_id 1 appears more than once"),
+        ]
+        assert Project.objects.get(id=1).title == "Good"
+
+    def test_handles_excel_byte_order_mark(self, db):
+        file = BytesIO("﻿project_id,title,rationale,methods\n1,T,,".encode())
+
+        assert update_projects(file).created == 1
+
+    def test_wrong_columns_raise(self, db):
+        with pytest.raises(ProjectIngestError, match="columns"):
+            update_projects(projects_csv("1,Title", header="project_id,name"))
+
+    def test_no_rows_raise(self, db):
+        with pytest.raises(ProjectIngestError, match="no data rows"):
+            update_projects(projects_csv())
+
+
+class TestDatasetListProjectSearch:
+    @pytest.fixture
+    def datasets_in_projects(self, db):
+        ingest_dataset(base_dataset_json(title="In project", project_ids=[70]))
+        ingest_dataset(
+            base_dataset_json(
+                title="Not in project",
+                zenodo={
+                    **base_dataset_json()["zenodo"],
+                    "id": 1000002,
+                    "conceptrecid": 1000002,
+                },
+            )
+        )
+        update_projects(projects_csv("70,Forest structure models,,"))
+
+    @pytest.mark.parametrize("query", ["forest structure", "70"])
+    def test_finds_datasets_by_project_title_or_id(
+        self, client, datasets_in_projects, query
+    ):
+        response = client.get(reverse("datasets:list"), {"q": query})
+
+        titles = [d.title for d in response.context["datasets"]]
+        assert titles == ["In project"]

@@ -40,6 +40,10 @@ class Dataset(models.Model):
         null=True, blank=True
     )
 
+    projects: models.ManyToManyField = models.ManyToManyField(
+        "Project", related_name="datasets", blank=True
+    )
+
     @classmethod
     def latest_versions(cls) -> models.QuerySet["Dataset"]:
         """Only the most recent version of each dataset (by zenodo_concept_id)."""
@@ -55,28 +59,24 @@ class Dataset(models.Model):
         return self.title
 
 
-class DatasetProject(models.Model):
-    """One project a dataset belongs to.
+class Project(models.Model):
+    """A SAFE research project that datasets can belong to.
 
-    project_ids is a list in the source JSON (a dataset can belong to
-    multiple projects), so this is a separate table rather than a single
-    FK on Dataset.
+    The primary key is the SAFE project number itself, so it matches the
+    project_ids in dataset JSON exports. Dataset ingestion creates a
+    placeholder with blank fields for any unknown project; the projects
+    CSV upload then fills in the details.
     """
 
-    dataset: models.ForeignKey = models.ForeignKey(
-        Dataset, on_delete=models.CASCADE, related_name="projects"
-    )
-    project_id: models.IntegerField = models.IntegerField()
-
-    class Meta:
-        constraints: ClassVar[list[models.UniqueConstraint]] = [
-            models.UniqueConstraint(
-                fields=["dataset", "project_id"], name="unique_dataset_project"
-            )
-        ]
+    id: models.IntegerField = models.IntegerField(primary_key=True)
+    title: models.TextField = models.TextField(blank=True)
+    rationale: models.TextField = models.TextField(blank=True)
+    methods: models.TextField = models.TextField(blank=True)
 
     def __str__(self):
-        return f"Project {self.project_id} ({self.dataset_id})"
+        if self.title:
+            return f"Project {self.id}: {self.title}"
+        return f"Project {self.id} (no details yet)"
 
 
 class DatasetAuthors(models.Model):

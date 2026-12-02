@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Upload Gazetteer — safedata_server{% endblock %}
+{% block title %}Upload — safedata_server{% endblock %}
 
 {% block extra_style %}
 form { margin-bottom: 2rem; padding: 1rem; border: 1px solid #eee; border-radius: 6px; max-width: 500px; }
 h2 { font-size: 16px; margin-top: 0; }
+form p { font-size: 14px; color: #555; margin: 0.5rem 0; }
 input[type="file"] { display: block; margin: 0.75rem 0; }
 button {
     padding: 6px 14px;
@@ -17,7 +18,7 @@ button {
 {% endblock %}
 
 {% block content %}
-<h1>Upload Gazetteer Data</h1>
+<h1>Upload</h1>
 
 <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
@@ -30,8 +31,30 @@ button {
 <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
     <h2>Location aliases (CSV)</h2>
+    <p>Upload the gazetteer first, and any datasets the aliases refer to.</p>
     <input type="hidden" name="upload_type" value="aliases" />
     <input type="file" name="file" accept=".csv" required />
     <button type="submit">Upload aliases</button>
+</form>
+
+<form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <h2>Dataset (JSON export)</h2>
+    <input type="hidden" name="upload_type" value="dataset" />
+    <input type="file" name="file" accept=".json" required />
+    <button type="submit">Upload dataset</button>
+</form>
+
+<form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <h2>Projects (CSV)</h2>
+    <p>
+        Columns: <code>project_id</code>, <code>title</code>,
+        <code>rationale</code>, <code>methods</code>. Rows with a bad
+        <code>project_id</code> are skipped and listed; the rest are saved.
+    </p>
+    <input type="hidden" name="upload_type" value="projects" />
+    <input type="file" name="file" accept=".csv" required />
+    <button type="submit">Upload projects</button>
 </form>
 {% endblock %}

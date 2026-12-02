@@ -107,14 +107,30 @@ curl -X POST http://127.0.0.1:8000/api/gazetteer/aliases/upload/ \
 # Dataset (safedata_validator JSON export)
 curl -X POST http://127.0.0.1:8000/api/datasets/upload/ \
   -H "Authorization: Token &lt;token&gt;" \
-  -F "file=@dataset.json"</code></pre>
+  -F "file=@dataset.json"
+
+# Projects (CSV: project_id, title, rationale, methods)
+curl -X POST http://127.0.0.1:8000/api/projects/upload/ \
+  -H "Authorization: Token &lt;token&gt;" \
+  -F "file=@projects.csv"</code></pre>
 
 <p>
     Re-uploading a dataset with a <code>zenodo_record_id</code> that already
     exists updates that dataset in place (treated as a correction) rather
-    than creating a duplicate. Uploads are all-or-nothing: if any part of
-    a file fails, nothing from it is saved.
+    than creating a duplicate. Gazetteer, alias and dataset uploads are
+    all-or-nothing: if any part of a file fails, nothing from it is saved.
 </p>
+<p>
+    Dataset uploads link the dataset to each project in its
+    <code>project_ids</code>, creating a blank placeholder for any project
+    not yet known. The projects upload then fills in their details. Each
+    row overwrites that project's fields (an empty cell clears the value),
+    and projects not in the file are left unchanged. Rows with a missing,
+    non-integer or repeated <code>project_id</code> are skipped rather than
+    failing the upload, and are listed in the response:
+</p>
+<pre><code>{"status": "ok", "created": 228, "updated": 2,
+ "skipped": [{"row": 14, "reason": "project_id 'abc' is not an integer"}]}</code></pre>
 
 <h3>Server status and message</h3>
 <p>No authentication required.</p>
