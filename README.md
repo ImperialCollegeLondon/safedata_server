@@ -61,10 +61,10 @@ application then:
 
 ```{text}
 config/       Project settings, root URLs
-gazetteer/    Gazetteer + alias models, ingestion, map/upload web pages
-datasets/     Dataset metadata models, ingestion, browse/detail/taxa/upload web pages
+gazetteer/    Gazetteer + alias models, ingestion, map web page
+datasets/     Dataset metadata models, ingestion, browse/detail/taxa web pages
 resources/    Media folder for serving core resource files
-api/          Other JSON/REST endpoints: search, records, taxa, uploads
+api/          Other JSON/REST endpoints: search, records, taxa, upload endpint and web page
 ```
 
 The rule of thumb: **`gazetteer`/`datasets`** hold models, ingestion logic, and

@@ -254,6 +254,7 @@ Load in this order:
 1. **Gazetteer** (GeoJSON)
 2. **Datasets** (JSON exports)
 3. **Aliases** (CSV)
+4. **Projects** (CSV)
 
 The aliases file is all-or-nothing, and some rows reference specific datasets,
 so it fails if those datasets aren't loaded yet. Use the web upload pages (once
@@ -293,6 +294,23 @@ sudo journalctl -u safedata -n 50 --no-pager     # gunicorn / Django
 sudo tail -n 30 /var/log/nginx/error.log         # nginx
 ```
 
+With `DJANGO_DEBUG=0` the browser only sees a generic "Server Error (500)" page.
+The full traceback goes to the gunicorn service log instead: `LOGGING` in
+`config/settings.py` sends `django.request` errors to the console, which
+systemd captures. To find out why a request failed:
+
+```bash
+sudo journalctl -u safedata -f                   # follow live, then reproduce
+sudo journalctl -u safedata --since "10 min ago" --no-pager | grep -A 40 Traceback
+```
+
+Look at the last lines of the traceback for the actual error. Never set
+`DJANGO_DEBUG=1` on the live server to debug: it shows settings and code to
+anyone who triggers an error.
+
+A `502 Bad Gateway` comes from nginx, not Django, and means gunicorn isn't
+running or is still starting. Check `sudo systemctl status safedata`.
+
 ## 11. Backups (not yet set up)
 
 The database is a single file. Use SQLite's backup command rather than `cp`, as
@@ -318,6 +336,8 @@ Lightsail automatic snapshots. Test a restore at least once.
 
 | Symptom | Likely cause |
 |---|---|
+| `Server Error (500)` page | A Django exception. Find the traceback with `sudo journalctl -u safedata --since "10 min ago" \| grep -A 40 Traceback` (see section 10) |
+| `502 Bad Gateway` | gunicorn is down or restarting. Check `sudo systemctl status safedata` and the journal |
 | `400 Bad Request` from `curl http://127.0.0.1:8000/` | `127.0.0.1` isn't in `DJANGO_ALLOWED_HOSTS`. Send the real host with `-H "Host: ..."` |
 | Service says "active" but the log shows `Connection in use` | A manually started gunicorn still holds port 8000. Find it with `sudo ss -ltnp \| grep :8000` and stop it |
 | Admin has no CSS | nginx can't read the static files. Run `chmod 711 /home/ubuntu`, and check `collectstatic` has run |
