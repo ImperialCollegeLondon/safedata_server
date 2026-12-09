@@ -57,7 +57,7 @@ a.back { color: #1a5fb4; text-decoration: none; font-size: 14px; }
 <h2>Projects</h2>
 <ul>
     {% for project in dataset.projects.all %}
-    <li>{{ project }}</li>
+    <li><a href="{% url 'datasets:project_detail' project.id %}">{{ project }}</a></li>
     {% empty %}
     <li>No projects recorded.</li>
     {% endfor %}
