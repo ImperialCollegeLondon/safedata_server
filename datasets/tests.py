@@ -565,3 +565,68 @@ class TestDatasetListProjectSearch:
 
         titles = [d.title for d in response.context["datasets"]]
         assert titles == ["In project"]
+
+
+class TestProjectPages:
+    @pytest.fixture
+    def projects_with_datasets(self, db):
+        zenodo = base_dataset_json()["zenodo"]
+        # Two versions of one dataset in project 70; only the latest counts.
+        ingest_dataset(base_dataset_json(title="Old version", project_ids=[70]))
+        ingest_dataset(
+            base_dataset_json(
+                title="New version",
+                project_ids=[70],
+                zenodo={**zenodo, "id": 1000002},
+            )
+        )
+        ingest_dataset(
+            base_dataset_json(
+                title="Other dataset",
+                project_ids=[80],
+                zenodo={**zenodo, "id": 1000003, "conceptrecid": 1000003},
+            )
+        )
+        update_projects(
+            projects_csv(
+                "70,Forest structure models,Why trees,Lidar",
+                "80,Ant diversity,,",
+            )
+        )
+
+    def test_list_shows_all_projects_with_latest_dataset_counts(
+        self, client, projects_with_datasets
+    ):
+        response = client.get(reverse("datasets:project_list"))
+
+        counts = {p.id: p.dataset_count for p in response.context["projects"]}
+        assert counts == {70: 1, 80: 1}
+
+    @pytest.mark.parametrize(
+        ("query", "expected"),
+        [("forest", [70]), ("lidar", [70]), ("80", [80]), ("nothing", [])],
+    )
+    def test_list_search(self, client, projects_with_datasets, query, expected):
+        response = client.get(reverse("datasets:project_list"), {"q": query})
+
+        assert [p.id for p in response.context["projects"]] == expected
+
+    def test_detail_shows_latest_datasets_only(self, client, projects_with_datasets):
+        response = client.get(reverse("datasets:project_detail", args=[70]))
+
+        assert response.status_code == 200
+        assert [d.title for d in response.context["datasets"]] == ["New version"]
+        assert b"Forest structure models" in response.content
+
+    def test_detail_for_placeholder_project(self, client, db):
+        ingest_dataset(base_dataset_json(project_ids=[99]))
+
+        response = client.get(reverse("datasets:project_detail", args=[99]))
+
+        assert response.status_code == 200
+        assert b"No details have been uploaded" in response.content
+
+    def test_detail_unknown_project_404s(self, client, db):
+        response = client.get(reverse("datasets:project_detail", args=[12345]))
+
+        assert response.status_code == 404

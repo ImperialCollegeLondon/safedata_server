@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Project {{ project.id }} — safedata_server{% endblock %}
+
+{% block extra_style %}
+table { border-collapse: collapse; width: 100%; }
+th, td {
+    text-align: left;
+    padding: 8px 12px;
+    border-bottom: 1px solid #eee;
+}
+th { color: #666; font-weight: normal; font-size: 13px; }
+tr:hover { background: #f9f9f9; }
+a { color: #1a5fb4; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.back { font-size: 13px; }
+.no-details { color: #999; font-style: italic; }
+.access-badge {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: #eee;
+}
+.project-text { white-space: pre-line; }
+{% endblock %}
+
+{% block content %}
+<p class="back"><a href="{% url 'datasets:project_list' %}">&larr; All projects</a></p>
+
+<h1>Project {{ project.id }}{% if project.title %}: {{ project.title }}{% endif %}</h1>
+
+{% if not project.title and not project.rationale and not project.methods %}
+<p class="no-details">No details have been uploaded for this project yet.</p>
+{% endif %}
+
+{% if project.rationale %}
+<h2>Rationale</h2>
+<p class="project-text">{{ project.rationale }}</p>
+{% endif %}
+
+{% if project.methods %}
+<h2>Methods</h2>
+<p class="project-text">{{ project.methods }}</p>
+{% endif %}
+
+<h2>Datasets ({{ datasets|length }})</h2>
+<table>
+    <thead>
+        <tr>
+            <th>Title</th>
+            <th>Access</th>
+            <th>Zenodo record</th>
+            <th>Published</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for dataset in datasets %}
+        <tr>
+            <td><a href="{% url 'datasets:detail' dataset.zenodo_record_id %}">{{ dataset.title }}</a></td>
+            <td><span class="access-badge">{{ dataset.access }}</span></td>
+            <td>{{ dataset.zenodo_record_id }}</td>
+            <td>{{ dataset.zenodo_publication_date|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4">No datasets in this project.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

@@ -1,10 +1,10 @@
 import django_tables2 as tables
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.html import format_html
 
-from .models import Dataset
+from .models import Dataset, Project
 
 
 def dataset_list(request):
@@ -134,3 +134,51 @@ def taxa_browse(request):
     sequence-derived taxa shown separately (per taxon_coverage endpoints),
     since the two can't be meaningfully combined."""
     return render(request, "datasets/taxa.html")
+
+
+def project_list(request):
+    """Searchable list of projects, with the number of datasets in each.
+
+    Dataset counts only include the latest version of each dataset, to
+    match the dataset list.
+    """
+    query = request.GET.get("q", "").strip()
+
+    latest_ids = Dataset.latest_versions().values("id")
+    projects = Project.objects.annotate(
+        dataset_count=Count("datasets", filter=Q(datasets__id__in=latest_ids))
+    ).order_by("id")
+
+    if query:
+        filters = (
+            Q(title__icontains=query)
+            | Q(rationale__icontains=query)
+            | Q(methods__icontains=query)
+        )
+        # A bare number may be a project id.
+        if query.isdigit():
+            filters |= Q(id=int(query))
+        projects = projects.filter(filters)
+
+    context = {
+        "projects": projects,
+        "query": query,
+    }
+    return render(request, "datasets/project_list.html", context)
+
+
+def project_detail(request, project_id):
+    """One project's details and the latest version of each of its datasets."""
+    project = get_object_or_404(Project, id=project_id)
+
+    datasets = (
+        Dataset.latest_versions()
+        .filter(projects=project)
+        .order_by("-zenodo_publication_date")
+    )
+
+    context = {
+        "project": project,
+        "datasets": datasets,
+    }
+    return render(request, "datasets/project_detail.html", context)
